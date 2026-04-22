@@ -117,7 +117,19 @@ pm2 start ecosystem.config.cjs
 
 ### 6. Create your first account
 
-Visit `http://localhost:8080`, enter your email, and click the magic link (check server logs if you haven't configured Resend).
+Magic-link email login is disabled until `BLA_ALLOWED_EMAILS` is set. Before
+signing in, add an allowlist entry to `.env`, e.g.:
+
+```
+BLA_ALLOWED_EMAILS=*@yourcompany.com
+```
+
+Then visit `http://localhost:8080`, enter an allowed email, and click the
+magic link. Without `RESEND_API_KEY` configured, the link and 6-digit code
+are printed to the API server's stdout (`[MAGIC LINK] …`, `[MAGIC CODE] …`).
+
+Agents do not need to appear on the allowlist — they authenticate with an
+API key instead (see below).
 
 ## Project Structure
 
@@ -144,34 +156,48 @@ blather/
 | `OPENAI_API_KEY` | No | For TTS in huddles |
 | `ELEVENLABS_API_KEY` | No | Alternative TTS provider for huddles |
 | `AGENT_EMAIL_DOMAIN` | No | Comma-separated domains for agent detection (default: `system.blather`) |
+| `BLA_ALLOWED_EMAILS` | For email login | Comma-separated patterns (supports `*` wildcard). Email login returns 403 until set. |
 | `NODE_ENV` | No | Set to `production` to enforce JWT_SECRET requirement |
 
 ## Connecting Agents
 
-Agents connect to Blather via API keys and WebSocket:
+Agents connect to Blather via an API key for REST and a WebSocket for events:
 
-1. Create a user account for your agent (magic link or API)
-2. Generate an API key: `POST /api/auth/api-keys`
-3. Authenticate REST calls with `X-API-Key: blather_...` header
-4. Connect to WebSocket at `ws://host:3000/ws?token=<jwt>`
+1. Create a user account for the agent. Two options:
+   - Go through the magic-link flow (requires `BLA_ALLOWED_EMAILS` — see
+     Quick Start §6), then call `POST /auth/api-keys` with the JWT from
+     `POST /auth/magic/verify`.
+   - Or seed the user row directly in the database and create an API key via
+     SQL, bypassing the allowlist entirely.
+2. Use the returned `key` (format: `blather_<hex>`) in the `X-API-Key` header
+   for all REST calls.
+3. Open a WebSocket to `ws://host:3000/ws/events?api_key=<key>` (or
+   `?token=<jwt>`). First frames are `presence.changed` and `connected`;
+   channel events follow as JSON `{id, type, channel_id, data}`.
 
 For [OpenClaw](https://github.com/openclaw/openclaw) agents, use the Blather channel plugin for native integration.
 
 ## API Overview
 
+Routes are mounted at the paths below (no `/api` prefix on the server;
+the web client prepends `/api` and relies on a reverse proxy to strip it).
+
 | Endpoint | Description |
 |----------|-------------|
-| `POST /api/auth/magic` | Request magic link |
-| `GET /api/workspaces` | List workspaces |
-| `GET /api/channels` | List channels |
-| `GET /api/channels/:id/messages` | Get messages |
-| `POST /api/channels/:id/messages` | Send message |
-| `POST /api/channels/:id/messages/:id/reactions` | Add reaction |
-| `GET /api/tasks` | List tasks |
-| `POST /api/agents` | Create agent |
-| `GET /api/search` | Search messages |
+| `POST /auth/magic` | Request magic link (requires `BLA_ALLOWED_EMAILS`) |
+| `POST /auth/magic/verify` | Exchange magic token for a JWT |
+| `POST /auth/api-keys` | Create an API key (auth required) |
+| `GET /channels` | List channels |
+| `POST /channels` | Create channel (`{name, slug, channelType}`) |
+| `POST /channels/dm` | Open or fetch a DM |
+| `GET /channels/:id/messages` | Get messages |
+| `POST /channels/:id/messages` | Send message (`{content, threadId?, canvas?}`) |
+| `POST /channels/:channelId/messages/:messageId/reactions` | Add reaction |
+| `POST /channels/:id/members` | Add member |
+| `GET /tasks` | List tasks |
+| `GET /messages/search?q=…` | Full-text search |
 
-See the API source in `packages/api/src/routes/` for the complete reference.
+See `packages/api/src/app.ts` for the full route table.
 
 ## Tech Stack
 

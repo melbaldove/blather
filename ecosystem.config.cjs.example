@@ -3,7 +3,7 @@ module.exports = {
     {
       name: 'blather-api',
       script: 'packages/api/dist/index.js',
-      cwd: '/home/code/blather',
+      cwd: __dirname,
       env: {
         RESEND_API_KEY: 'PLACEHOLDER',
         RESEND_FROM: 'Blather <noreply@localhost>',
@@ -14,7 +14,7 @@ module.exports = {
       name: 'blather-web',
       script: 'node_modules/.bin/serve',
       args: 'packages/web/dist -l 8080 -s',
-      cwd: '/home/code/blather',
+      cwd: __dirname,
     },
   ],
 };

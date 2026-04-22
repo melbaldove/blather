@@ -523,7 +523,8 @@ const EXACT_ERROR_PATTERNS = [
 
 const API_ERROR_PATTERN = /\b(429|500|502|503)\b.*\b(rate[_ ]?limit|quota|error|exceeded|overloaded)\b|\b(rate[_ ]?limit[_ ]?error|rate[_ ]?limit[_ ]?exceeded|quota[_ ]?exceeded|over[_ ]?quota|internal[_ ]?server[_ ]?error|anthropic|openai)\b.*\b(429|500|502|503|error|exceeded)\b|\bHTTP\s*(4\d\d|5\d\d)\b|\b(rate_limit_error|quota_exceeded|insufficient_quota|server_error|overloaded_error)\b|\bAPI\s+rate\s+limit\b|\brate\s+limit\s+reached\b|LLM (request failed|error)|api_error|request_id:|authentication_error|permission_error|invalid_request_error|not_found_error|network connection error/i;
 
-function looksLikeApiError(content: string): boolean {
+function looksLikeApiError(content: unknown): boolean {
+  if (typeof content !== 'string') return false;
   const trimmed = content.trim();
 
   // Exact-match patterns: always reject regardless of length
@@ -547,6 +548,10 @@ channelRoutes.post('/:id/messages', async (c) => {
   const channelId = await resolveChannel(db, c.req.param('id'));
   if (!channelId) return c.json({ error: 'Channel not found' }, 404);
   const body = await c.req.json<{ content: string; threadId?: string; attachments?: any[]; idempotencyKey?: string; canvas?: { html: string; title?: string; width?: number; height?: number } }>();
+
+  if (typeof body.content !== 'string') {
+    return c.json({ error: 'content is required (string)' }, 400);
+  }
 
   // Look up channel
   const [channel] = await db.select().from(channels).where(eq(channels.id, channelId)).limit(1);

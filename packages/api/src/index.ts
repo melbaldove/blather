@@ -1,3 +1,13 @@
+import dotenv from 'dotenv';
+import { fileURLToPath } from 'url';
+import { dirname, resolve } from 'path';
+
+// Load .env from the workspace root. `pnpm --filter @blather/api dev` runs with
+// cwd = packages/api, so dotenv's default cwd lookup would miss the root .env
+// documented in CONTRIBUTING. Path: packages/api/{src,dist}/ → ../../.. → root.
+const here = dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: resolve(here, '..', '..', '..', '.env') });
+
 import { serve } from '@hono/node-server';
 import type { Server } from 'http';
 import { app } from './app.js';
